@@ -1,0 +1,47 @@
+name: Transpolitics Bot
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'   # هر ۵ دقیقه (حداقل فاصله مجاز گیت‌هاب)
+  workflow_dispatch:          # امکان اجرای دستی از تب Actions
+
+permissions:
+  contents: write             # برای ذخیره فایل processed.json در ریپو
+
+concurrency:
+  group: transpolitics
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run bot
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          TARGET_CHANNEL: ${{ vars.TARGET_CHANNEL }}
+          CHANNELS: ${{ vars.CHANNELS }}
+          SKIP_EXISTING: ${{ vars.SKIP_EXISTING }}
+        run: python run_once.py
+
+      - name: Save state
+        if: always()
+        run: |
+          git config user.name "transpolitics-bot"
+          git config user.email "bot@transpolitics.local"
+          git add processed.json
+          git diff --cached --quiet || git commit -m "chore: update processed posts"
+          git push
